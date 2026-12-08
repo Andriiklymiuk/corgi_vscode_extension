@@ -58,6 +58,7 @@ async function pickCorgiCommand(): Promise<void> {
             ['New session', 'corgi.agent.new', 'add'],
             ['New session in its own worktree', 'corgi.agent.newIsolated', 'git-branch'],
             ['Open a bot', 'corgi.agent.openBot', 'hubot'],
+            ['Chat rooms: write to agents with @', 'corgi.agent.rooms', 'comment'],
             ['Ask the chief about the board', 'corgi.agent.ask', 'comment-discussion'],
             ['Hidden workspaces…', 'corgi.agent.hiddenWorkspaces', 'eye-closed'],
         ] as const).map(row),

@@ -90,6 +90,12 @@ its buttons: **Allow** and **Deny** when it asks, **Fresh** when it drifts,
 **Chat**, and `⋯` for the rest. The title bar has Run, Stop, Reload and `⋯`
 with every corgi command in one quick pick.
 
+**Chat rooms** (`Corgi Agent: Chat rooms`, or `⋯` › Chat rooms) open a room
+beside the code. Write `@api what does the index cost?` and the session named
+`api` gets it as its next prompt and answers in the room. Under your message
+a line shows what each named session does now. Rooms are the same ones the
+phone and the Mac app show.
+
 <p align="center"><img src="docs/media/story.gif" width="800" alt="A session asks, Allow is clicked in the side bar, the session finishes"></p>
 
 **Status bar**: `⌁ 3 · 🔔 1 · 5h 62%`. Sessions working, sessions that wait

@@ -11,6 +11,7 @@ import { isolateArgs, runCorgi } from './corgiExec';
 import { revealClaudePanel } from './agentWindow';
 import { AutoContinueWatcher } from './autoContinueWatcher';
 import { AgentChatPanel } from './agentChat';
+import { pickRoom } from './agentRooms';
 import { OverlapMarks, quoteSelection } from './agentOverlap';
 import { WatchFixesWatcher } from './watchFixesWatcher';
 
@@ -410,6 +411,7 @@ export function registerAgentBoard(context: vscode.ExtensionContext, agentDir: s
                 AgentChatPanel.show(s);
             }
         }),
+        vscode.commands.registerCommand('corgi.agent.rooms', () => pickRoom()),
         vscode.commands.registerCommand('corgi.agent.focusSession', async (id: string) => {
             await focusSession(id);
         }),
