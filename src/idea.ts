@@ -589,6 +589,23 @@ export interface CommentWrite {
     files?: string[];
 }
 
+/** Pictures and videos a page can show; the same list corgi keeps. */
+export const PAGE_MEDIA = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'mp4', 'mov', 'm4v', 'webm'];
+
+export function isPageMedia(name: string): boolean {
+    const dot = name.lastIndexOf('.');
+    return dot > 0 && PAGE_MEDIA.includes(name.slice(dot + 1).toLowerCase());
+}
+
+/** The corgi call that puts files into the page itself, under a heading or at the end. */
+export function pictureArgs(slug: string, files: string[], by: string, heading?: string): string[] {
+    const args = ['idea', 'picture', '--by', by, '--json'];
+    if (heading?.trim()) {
+        args.push('--after', heading.trim());
+    }
+    return [...args, '--', slug, ...files.filter((f) => f && isPageMedia(f))];
+}
+
 /**
  * The argument list for `corgi idea comment`: every flag first, then `--`,
  * then the slug and the text - so words that start with a dash ("-1 on

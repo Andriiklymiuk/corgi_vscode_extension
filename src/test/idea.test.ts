@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {
-    afterLine, anchorFor, authorName, cleanQuote, commentArgs, epicRef, findQuote, forAgentCount, headingAbove, ideaCounts, ideaSlugOf, IdeaComment, lineRangeOf, lineStart, newArgs, openCount, openUnder,
+    afterLine, anchorFor, authorName, cleanQuote, commentArgs, epicRef, isPageMedia, pictureArgs, findQuote, forAgentCount, headingAbove, ideaCounts, ideaSlugOf, IdeaComment, lineRangeOf, lineStart, newArgs, openCount, openUnder,
     mockHtml, readIdea, selectionAnchor, sendTargets, sourceSlugOf, sentLabel, statusLabel, titleOf, typeLabel, waitsOnAgent, waitsOnPerson,
 } from '../idea';
 
@@ -111,6 +111,10 @@ describe('idea', () => {
         assert.deepStrictEqual(commentArgs({ slug: 'coffee', text: 'yes', by: 'ann', replyTo: 7 }), ['idea', 'comment', '--by', 'ann', '--json', '--reply-to', '7', '--', 'coffee', 'yes']);
         assert.deepStrictEqual(commentArgs({ slug: 'coffee', text: 'whole page', by: 'ann', anchor: { quote: '  ' } }), ['idea', 'comment', '--by', 'ann', '--json', '--', 'coffee', 'whole page']);
         assert.deepStrictEqual(commentArgs({ slug: 'coffee', text: 'at the start', by: 'ann', anchor: { quote: 'Coffee', prefix: '', suffix: ' shop', heading: '' } }), ['idea', 'comment', '--by', 'ann', '--json', '--quote', 'Coffee', '--suffix', ' shop', '--', 'coffee', 'at the start']);
+        assert.deepStrictEqual(pictureArgs('coffee', ['/tmp/a.png', '/tmp/notes.pdf', ''], 'ann', ' Shifts '), ['idea', 'picture', '--by', 'ann', '--json', '--after', 'Shifts', '--', 'coffee', '/tmp/a.png']);
+        assert.deepStrictEqual(pictureArgs('coffee', ['/tmp/b.MOV'], 'ann'), ['idea', 'picture', '--by', 'ann', '--json', '--', 'coffee', '/tmp/b.MOV']);
+        assert.strictEqual(isPageMedia('drawing.svg'), false);
+        assert.strictEqual(isPageMedia('.png'), false);
         assert.deepStrictEqual(newArgs('- a waitlist app', 'spec'), ['idea', 'new', '--type', 'spec', '--json', '--', '- a waitlist app']);
         assert.deepStrictEqual(newArgs('', 'rfc', '/w/notes.md'), ['idea', 'new', '--type', 'rfc', '--json', '--from', '/w/notes.md', '--', '']);
     });

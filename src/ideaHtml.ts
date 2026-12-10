@@ -259,6 +259,7 @@ export function ideaPage(nonce: string, cspSource = ''): string {
   <span class="acts-top">
   <button id="sideToggle" class="quiet" title="Show or hide the comments">Comments</button>
   <button id="editMd" class="quiet" title="Open idea.md in an editor; comments show as threads there">Edit markdown</button>
+  <button id="addPicture" class="quiet" title="Put a picture or a video into the page. Or hold Shift and drop one on a section.">Add picture</button>
   <button id="browser" class="quiet" title="The same page in the browser (needs corgi agent up)">Open in browser</button>
   <button id="buildTop" title="Hand the page to the agent: it plans the work and starts">Build it</button>
   </span>
@@ -818,6 +819,22 @@ ${sharedScript()}
   window.addEventListener('resize', fitTop);
   $('editMd').addEventListener('click', () => post({ type: 'openMarkdown' }));
   $('browser').addEventListener('click', () => post({ type: 'openBrowser' }));
+  $('addPicture').addEventListener('click', () => post({ type: 'pickPicture' }));
+  // A picture dropped on the page (the editor wants Shift held) lands in the section under the pointer.
+  const sectionUnder = (y) => { let h = ''; for (const b of page.children) { if (b.getBoundingClientRect().top > y) break; if (/^H[2-6]$/.test(b.tagName)) h = (b.firstChild && b.firstChild.textContent || b.textContent || '').trim(); } return h; };
+  const carriesFiles = (e) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  page.addEventListener('dragover', (e) => { if (carriesFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+  page.addEventListener('drop', (e) => {
+    if (!carriesFiles(e)) return;
+    e.preventDefault();
+    const heading = sectionUnder(e.clientY);
+    for (const f of e.dataTransfer.files) {
+      if (!/^(image|video)\//.test(f.type) || f.size > 8 * 1024 * 1024) continue;
+      const r = new FileReader();
+      r.onload = () => post({ type: 'dropPicture', name: f.name, data: String(r.result).split(',')[1] || '', heading });
+      r.readAsDataURL(f);
+    }
+  });
   $('buildTop').addEventListener('click', () => post({ type: 'build' }));
   $('signoff').addEventListener('click', () => post({ type: 'approve', undo: $('signoff').dataset.mine === '1' }));
 

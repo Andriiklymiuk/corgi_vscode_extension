@@ -1,9 +1,10 @@
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { CorgiResult, runCorgi } from './corgiExec';
-import { commentArgs, epicRef, IDEA_TYPES, IdeaDoc, IdeaListEntry, IdeaType, ideaCounts, ideaSlugOf, ideasDir, ideaStatusLabel, isSlug, mockHtml, newArgs, openCount, readIdea, selectionAnchor, sendTargets, SentLink, sentLabel, sourceSlugOf, typeDescriptions, typeLabel } from './idea';
+import { commentArgs, epicRef, IDEA_TYPES, IdeaDoc, IdeaListEntry, IdeaType, ideaCounts, ideaSlugOf, ideasDir, ideaStatusLabel, isSlug, mockHtml, newArgs, openCount, PAGE_MEDIA, pictureArgs, isPageMedia, readIdea, selectionAnchor, sendTargets, SentLink, sentLabel, sourceSlugOf, typeDescriptions, typeLabel } from './idea';
 import { onIdeasChanged } from './ideaCli';
 import { fireIdeasChanged, ideaAuthor, IdeaFilesWatcher, ideaJSON, lastLine, SLOW_MS, WRITE_MS } from './ideaCli';
 import { IdeaCommentThreads } from './ideaComments';
@@ -24,6 +25,8 @@ type Message =
     | { type: 'ready' }
     | { type: 'comment'; text?: string; quote?: string; prefix?: string; suffix?: string; heading?: string; link?: string; files?: unknown }
     | { type: 'pickFiles' }
+    | { type: 'pickPicture'; heading?: string }
+    | { type: 'dropPicture'; name?: string; data?: string; heading?: string }
     | { type: 'reply'; id?: string | number; text?: string }
     | { type: 'status'; id?: string | number; status?: string }
     | { type: 'build' }
@@ -172,6 +175,31 @@ export class IdeaPanel {
                     this.picked.add(f.path);
                 }
                 this.post({ type: 'picked', files });
+                return;
+            }
+            case 'pickPicture': {
+                const uris = await vscode.window.showOpenDialog({ canSelectMany: true, canSelectFiles: true, canSelectFolders: false, openLabel: 'Put in the page', filters: { 'Pictures and videos': PAGE_MEDIA } });
+                const files = (uris ?? []).filter((u) => u.scheme === 'file').map((u) => u.fsPath);
+                if (files.length) {
+                    await this.act('adding the picture…', pictureArgs(this.slug, files, ideaAuthor(), m.heading), 'corgi could not add the picture');
+                }
+                return;
+            }
+            case 'dropPicture': {
+                // A file dropped on the page arrives as bytes: it goes through a temp file corgi copies from.
+                const name = path.basename(String(m.name ?? ''));
+                if (!isPageMedia(name) || typeof m.data !== 'string' || !m.data) {
+                    this.error('only pictures and videos go into the page');
+                    return;
+                }
+                const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'corgi-idea-'));
+                const file = path.join(dir, name);
+                try {
+                    fs.writeFileSync(file, new Uint8Array(Buffer.from(m.data, 'base64')), { mode: 0o600 });
+                    await this.act('adding the picture…', pictureArgs(this.slug, [file], ideaAuthor(), m.heading), 'corgi could not add the picture');
+                } finally {
+                    fs.rmSync(dir, { recursive: true, force: true });
+                }
                 return;
             }
             case 'reply': {
