@@ -9,6 +9,7 @@ import { corgiBinary, isolateArgs, runCorgi } from './corgiExec';
 import { page } from './sidebarHtml';
 import { IdeaListEntry } from './idea';
 import { onIdeasChanged } from './ideaCli';
+import { mergeArgs, mergeAsk, mergingWord, MergePlan } from './pullMerge';
 import { build, DaemonInfo, IdeaNode, InboxNode, KanbanCard, KanbanFeature, LeftNode, SessionNode, StalledNode, WatchedWorkspace, WorkspaceInfo } from './sidebarModel';
 import { InboxItem, itemName, readInbox } from './watchInbox';
 
@@ -33,7 +34,7 @@ const ALLOWED = new Set([
     'corgi.agent.workspacePause', 'corgi.agent.workspaceResume', 'corgi.agent.watchEnable', 'corgi.agent.watchDisable',
     'corgi.sidebar.reload', 'corgi.installWithHomebrew',
     'corgi.agent.leftDone', 'corgi.agent.pullMerge', 'corgi.agent.stalledWork',
-    'corgi.idea.open', 'corgi.idea.new', 'corgi.idea.openMarkdown', 'corgi.idea.build',
+    'corgi.idea.open', 'corgi.idea.new', 'corgi.idea.openMarkdown', 'corgi.idea.build', 'corgi.idea.hide', 'corgi.idea.unhide',
 ]);
 
 type WorkspaceNode = { kind: 'workspace'; id: string };
@@ -256,6 +257,7 @@ export class CorgiSidebar implements vscode.WebviewViewProvider, vscode.Disposab
                 { label: '$(open-preview) Open the page beside the code', command: 'corgi.idea.open' },
                 { label: '$(edit) Edit the markdown', command: 'corgi.idea.openMarkdown' },
                 { label: '$(rocket) Build it: hand the page to the agent', command: 'corgi.idea.build' },
+                node.hidden ? { label: '$(eye) Show in the list again', command: 'corgi.idea.unhide' } : { label: '$(eye-closed) Hide from the list', command: 'corgi.idea.hide' },
             );
         } else if (node.kind === 'workspace') {
             title = node.id;
@@ -329,8 +331,25 @@ export class CorgiSidebar implements vscode.WebviewViewProvider, vscode.Disposab
                     return agent(['left', '--done', node.id], 'corgi could not tick that off', 300);
                 }
             }),
+            ...(['hide', 'unhide'] as const).map((verb) =>
+                vscode.commands.registerCommand(`corgi.idea.${verb}`, async (node?: Node) => {
+                    if (node?.kind !== 'idea') {
+                        return;
+                    }
+                    const r = await runCorgi(['idea', 'hide', node.slug, ...(verb === 'unhide' ? ['--off'] : [])]);
+                    if (!r.ok) {
+                        void vscode.window.showWarningMessage(`corgi could not ${verb === 'hide' ? 'hide' : 'show'} the page: ${r.stderr.trim() || r.stdout.trim()}`);
+                    }
+                    this.refreshIdeas();
+                }),
+            ),
             vscode.commands.registerCommand('corgi.agent.pullMerge', async (node?: Node) => {
                 if (node?.kind !== 'stalled') {
+                    return;
+                }
+                if (await mergeByPlan(node.link)) {
+                    this.watcher.refresh();
+                    await this.refresh();
                     return;
                 }
                 const pick = await vscode.window.showWarningMessage(`Merge ${node.link}?`, { modal: true }, 'Merge');
@@ -468,6 +487,10 @@ export class CorgiSidebar implements vscode.WebviewViewProvider, vscode.Disposab
                     if (!item?.key || !item.pr) {
                         return;
                     }
+                    if (verb === 'merge' && item.pr.startsWith('http') && (await mergeByPlan(item.pr))) {
+                        await this.refresh();
+                        return;
+                    }
                     if (verb !== 'ready') {
                         const ok = await vscode.window.showWarningMessage(`${verb === 'merge' ? 'Merge' : 'Close without merging'} ${item.pr}?`, { modal: true }, verb === 'merge' ? 'Merge' : 'Close');
                         if (!ok) {
@@ -553,6 +576,36 @@ export class CorgiSidebar implements vscode.WebviewViewProvider, vscode.Disposab
 }
 
 /** corgi's JSON for a read command, or undefined when it failed or was not JSON. */
+/**
+ * Merges the way the repository's rules pick: reads the plan, asks once,
+ * shows what it is doing. False when this corgi has no plan to give (before
+ * 2.75), so the caller falls back to the plain merge.
+ */
+async function mergeByPlan(link: string): Promise<boolean> {
+    const plan = await corgiJSON<MergePlan>(['agent', 'reviews', 'merge', link, '--plan', '--json']);
+    if (!plan?.method) {
+        return false;
+    }
+    const ref = link.replace(/^https?:\/\/[^/]+\//, '').replace(/\/(-\/)?(pull|merge_requests)\//, '#');
+    const ask = mergeAsk(plan, ref);
+    if (ask.choices.length === 0) {
+        void vscode.window.showInformationMessage(`${ask.message} ${ask.detail}`);
+        return true;
+    }
+    const pick = await vscode.window.showWarningMessage(ask.message, { modal: true, detail: ask.detail }, ...ask.choices.map((c) => c.label));
+    const choice = ask.choices.find((c) => c.label === pick);
+    if (!choice) {
+        return true;
+    }
+    const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `${mergingWord(choice.method)} ${ref}…` }, () => runCorgi(mergeArgs(link, choice)));
+    if (!r.ok) {
+        void vscode.window.showWarningMessage(`corgi could not merge it: ${r.stderr.trim() || r.stdout.trim()}`);
+    } else {
+        void vscode.window.showInformationMessage(choice.whenGreen ? `${ref} merges by itself when the checks pass.` : `${ref} merged into ${plan.base || 'the base branch'}.`);
+    }
+    return true;
+}
+
 async function corgiJSON<T>(args: string[]): Promise<T | undefined> {
     const r = await runCorgi(args);
     if (!r.ok) {

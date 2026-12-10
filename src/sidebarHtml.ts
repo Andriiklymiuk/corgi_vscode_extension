@@ -449,21 +449,41 @@ export function page(nonce: string): string {
   };
 
   // Idea pages: click opens the page beside the code; Edit opens its markdown.
+  let showHiddenIdeas = false;
   const drawIdeas = (state) => {
-    const ideas = state.ideas || [];
-    badge('ideas', ideas.length);
-    const out = ideas.map((i) => {
-      const d = row(i.tone, false, i.title, i.detail, i.elapsed, i.tooltip);
+    const every = state.ideas || [];
+    const hiddenCount = every.filter((i) => i.hidden).length;
+    const ideas = every.filter((i) => showHiddenIdeas || !i.hidden);
+    badge('ideas', every.length - hiddenCount);
+    const draw = (i) => {
+      const d = row(i.tone, false, i.title, i.hidden ? 'hidden · ' + i.detail : i.detail, i.elapsed, i.tooltip);
+      if (i.hidden) d.style.opacity = '0.6';
       if (i.type) d.querySelector('.title').appendChild(el('span', 'pill', i.type));
       const acts = el('div', 'acts');
       acts.appendChild(button('Edit', '', () => run('corgi.idea.openMarkdown', i.node)));
+      acts.appendChild(button(i.hidden ? 'Show' : 'Hide', '', () => run(i.hidden ? 'corgi.idea.unhide' : 'corgi.idea.hide', i.node)));
       acts.appendChild(button('⋯', '', () => vscode.postMessage({ type: 'menu', node: i.node })));
       d.appendChild(acts);
       d.addEventListener('click', () => run('corgi.idea.open', i.node));
       d.addEventListener('keydown', (e) => { if (e.key === 'Enter') run('corgi.idea.open', i.node); });
       return d;
-    });
-    if (out.length === 0) {
+    };
+    // Pages sit under their workspace, the pages of no workspace last.
+    const names = [...new Set(ideas.map((i) => i.workspace || ''))].sort((a, b) => (a === '') - (b === ''));
+    const titled = names.length > 1 || (names[0] || '') !== '';
+    const out = [];
+    for (const name of names) {
+      const rows = ideas.filter((i) => (i.workspace || '') === name);
+      if (titled) out.push(...group('ideas', name || 'no workspace', rows.length, rows.map(draw))); else out.push(...rows.map(draw));
+    }
+    if (hiddenCount > 0) {
+      const more = el('div', 'empty');
+      const a = el('a', '', showHiddenIdeas ? 'Put the hidden away' : 'Show hidden (' + hiddenCount + ')');
+      a.addEventListener('click', () => { showHiddenIdeas = !showHiddenIdeas; drawIdeas(state); });
+      more.appendChild(a);
+      out.push(more);
+    }
+    if (every.length === 0) {
       const e = el('div', 'empty');
       e.appendChild(el('span', '', 'No idea pages. One page per thing you want built: '));
       const a = el('a', '', 'write one from a sentence');

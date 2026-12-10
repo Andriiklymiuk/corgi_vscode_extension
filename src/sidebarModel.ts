@@ -11,7 +11,7 @@ export type SessionNode = { kind: 'session'; session: BoardSession };
 export type InboxNode = { kind: 'item'; item: InboxItem };
 export type LeftNode = { kind: 'left'; id: string };
 export type StalledNode = { kind: 'stalled'; link: string; workspace: string; prompt: string };
-export type IdeaNode = { kind: 'idea'; slug: string; file?: string };
+export type IdeaNode = { kind: 'idea'; slug: string; file?: string; hidden?: boolean };
 export type Tone = 'ask' | 'bad' | 'live' | 'quiet';
 
 export interface UsageWindow {
@@ -160,6 +160,10 @@ export interface IdeaRow {
     elapsed: string;
     tone: Tone;
     node: IdeaNode;
+    /** The workspace it belongs to: the sidebar groups by it. */
+    workspace: string;
+    /** Put away with corgi idea hide: shown only under Show hidden. */
+    hidden: boolean;
 }
 
 export interface SpendView {
@@ -558,7 +562,9 @@ export function ideaRows(list: IdeaListEntry[], now: Date): IdeaRow[] {
             tooltip: [i.title || i.name || i.slug, i.summary, i.workspace ? `workspace ${i.workspace}` : '', i.tags?.length ? i.tags.join(', ') : ''].filter(Boolean).join('\n'),
             elapsed: formatElapsed(i.updatedAt, now),
             tone: i.status === 'building' ? 'live' : i.status !== 'built' && open > 0 && forAgent < open ? 'ask' : 'quiet',
-            node: i.file ? { kind: 'idea', slug: i.slug, file: i.file } : { kind: 'idea', slug: i.slug },
+            node: { kind: 'idea', slug: i.slug, ...(i.file ? { file: i.file } : {}), ...(i.hidden ? { hidden: true } : {}) },
+            workspace: i.workspace ?? '',
+            hidden: Boolean(i.hidden),
         };
     });
 }

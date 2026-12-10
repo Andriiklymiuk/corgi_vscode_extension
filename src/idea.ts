@@ -149,7 +149,7 @@ export interface Idea {
 }
 
 /** One row of `corgi idea list --json`. */
-export type IdeaListEntry = IdeaMeta & { open: number; forAgent: number; counts?: Record<string, number>; file?: string; link?: string };
+export type IdeaListEntry = IdeaMeta & { open: number; forAgent: number; counts?: Record<string, number>; file?: string; link?: string; hidden?: boolean };
 
 /** What `corgi idea show <slug> --json` prints: the page rendered, with everything around it. */
 export interface IdeaDoc {

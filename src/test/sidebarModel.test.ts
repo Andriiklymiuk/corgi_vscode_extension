@@ -249,3 +249,14 @@ describe('your turn', () => {
         assert.deepStrictEqual([state.turn.left, state.turn.stalled, state.turn.spend, state.counts.turn], [[], [], undefined, 0]);
     });
 });
+
+describe('sidebarModel idea shelves', () => {
+    it('carries the workspace and the hidden mark of a page', () => {
+        const rows = ideaRows([
+            { slug: 'a', title: 'A', status: 'draft', open: 0, forAgent: 0, workspace: 'web' },
+            { slug: 'b', title: 'B', status: 'draft', open: 0, forAgent: 0, hidden: true },
+        ], new Date('2026-09-16T10:00:00Z'));
+        assert.deepStrictEqual(rows.map((r) => [r.workspace, r.hidden]), [['web', false], ['', true]]);
+        assert.deepStrictEqual(rows[1].node, { kind: 'idea', slug: 'b', hidden: true });
+    });
+});
