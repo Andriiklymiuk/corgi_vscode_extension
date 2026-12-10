@@ -9,7 +9,7 @@ import { corgiBinary, isolateArgs, runCorgi } from './corgiExec';
 import { page } from './sidebarHtml';
 import { IdeaListEntry } from './idea';
 import { onIdeasChanged } from './ideaCli';
-import { mergeArgs, mergeAsk, mergingWord, MergePlan } from './pullMerge';
+import { autopilotArgs, mergeArgs, mergeAsk, mergingWord, MergePlan, PILOT_STEPS } from './pullMerge';
 import { build, DaemonInfo, IdeaNode, InboxNode, KanbanCard, KanbanFeature, LeftNode, SessionNode, StalledNode, WatchedWorkspace, WorkspaceInfo } from './sidebarModel';
 import { InboxItem, itemName, readInbox } from './watchInbox';
 
@@ -248,7 +248,7 @@ export class CorgiSidebar implements vscode.WebviewViewProvider, vscode.Disposab
                 items.push({ label: '$(person) Assign to me', command: 'corgi.agent.inboxAssign' }, { label: '$(list-tree) Move to a column…', command: 'corgi.agent.inboxMove' });
             }
             if (item.pr) {
-                items.push({ label: '$(git-pull-request) Mark ready', command: 'corgi.agent.inboxPrReady' }, { label: '$(git-merge) Merge', command: 'corgi.agent.inboxPrMerge' }, { label: '$(git-pull-request-closed) Close', command: 'corgi.agent.inboxPrClose' });
+                items.push({ label: '$(git-pull-request) Mark ready', command: 'corgi.agent.inboxPrReady' }, { label: '$(git-merge) Merge', command: 'corgi.agent.inboxPrMerge' }, { label: '$(wand) Autopilot…', command: 'corgi.agent.inboxPrAutopilot' }, { label: '$(git-pull-request-closed) Close', command: 'corgi.agent.inboxPrClose' });
             }
             items.push({ label: '$(bell-slash) Ignore', command: 'corgi.agent.inboxIgnore' });
         } else if (node.kind === 'idea') {
@@ -480,6 +480,25 @@ export class CorgiSidebar implements vscode.WebviewViewProvider, vscode.Disposab
                     setTimeout(() => void this.refresh(), 2500);
                 }),
             ),
+            vscode.commands.registerCommand('corgi.agent.inboxPrAutopilot', async (node?: Node) => {
+                const item = itemOf(node);
+                if (!item?.pr?.startsWith('http')) {
+                    return;
+                }
+                const picks = await vscode.window.showQuickPick(
+                    PILOT_STEPS.map((s) => ({ label: s.label, key: s.key, picked: s.picked })),
+                    { canPickMany: true, title: `Autopilot on ${item.pr}`, placeHolder: 'What corgi does on this pull request without being asked. Untick all to turn it off.' },
+                );
+                if (!picks) {
+                    return;
+                }
+                const r = await runCorgi(autopilotArgs(item.pr, picks.map((p) => p.key)));
+                if (!r.ok) {
+                    void vscode.window.showWarningMessage(`corgi could not set the autopilot: ${r.stderr.trim() || r.stdout.trim()}`);
+                } else {
+                    void vscode.window.showInformationMessage(`corgi: ${r.stdout.trim()}`);
+                }
+            }),
             // A pull request of mine, from the row: out of draft, merged, closed.
             ...(['ready', 'merge', 'close'] as const).map((verb) =>
                 vscode.commands.registerCommand(`corgi.agent.inboxPr${verb[0].toUpperCase()}${verb.slice(1)}`, async (node?: Node) => {

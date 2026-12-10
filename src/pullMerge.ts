@@ -64,3 +64,19 @@ export function mergeArgs(link: string, choice: MergeChoice): string[] {
     const args = ['agent', 'reviews', 'merge', link, '--method', choice.method, '--from', 'vscode', '--json'];
     return choice.whenGreen ? [...args, '--when-green'] : args;
 }
+
+/** The steps an autopilot may take on a pull request, in the order `corgi agent reviews autopilot` knows them. */
+export const PILOT_STEPS: { key: string; label: string; picked: boolean }[] = [
+    { key: 'checks', label: 'Fix failing checks', picked: true },
+    { key: 'conflicts', label: 'Resolve merge conflicts', picked: true },
+    { key: 'comments', label: 'Answer review comments', picked: true },
+    { key: 'update', label: 'Keep the branch up to date', picked: true },
+    { key: 'ready', label: 'Mark ready for review', picked: false },
+    { key: 'merge', label: 'Merge when ready', picked: false },
+];
+
+/** Nothing picked turns the autopilot off. */
+export function autopilotArgs(link: string, steps: string[]): string[] {
+    const how = steps.length ? ['--steps', steps.join(',')] : ['--off'];
+    return ['agent', 'reviews', 'autopilot', link, ...how, '--from', 'vscode'];
+}
