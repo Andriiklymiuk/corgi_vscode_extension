@@ -10,6 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -28,7 +29,7 @@ jobs:
         run: pnpm install
 
       - name: Install vsce
-        run: npm install -g vsce
+        run: npm install -g @vscode/vsce
 
       - name: Check current version vs marketplace version
         id: check-version
@@ -111,9 +112,9 @@ jobs:
 
       - name: Publish to Visual Studio Marketplace
         if: env.VERSION_EXISTS == 'false'
-        run: make publish
+        run: vsce publish --no-dependencies --oidc --packagePath "./corgi-${CURRENT_VERSION}.vsix"
         env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+          CURRENT_VERSION: ${{ env.CURRENT_VERSION }}
 
       - name: Create GitHub Release and Upload Asset
         if: env.VERSION_EXISTS == 'false'
