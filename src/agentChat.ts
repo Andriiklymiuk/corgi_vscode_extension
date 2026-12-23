@@ -22,6 +22,7 @@ export class AgentChatPanel {
     private offset = 0;
     private poll: NodeJS.Timeout | undefined;
     private disposed = false;
+    private reading = false;
 
     static show(session: BoardSession): void {
         const have = AgentChatPanel.open.get(session.id);
@@ -36,6 +37,11 @@ export class AgentChatPanel {
         this.panel = vscode.window.createWebviewPanel('corgi.agentChat', `corgi · ${sessionName(session)}`, vscode.ViewColumn.Beside, { enableScripts: true, retainContextWhenHidden: true });
         this.panel.webview.html = html(sessionName(session));
         this.panel.onDidDispose(() => this.dispose());
+        this.panel.onDidChangeViewState(() => {
+            if (this.panel.visible) {
+                void this.read(false);
+            }
+        });
         this.panel.webview.onDidReceiveMessage((m: { type: string; text?: string }) => {
             if (m.type === 'send' && m.text?.trim()) {
                 void this.send(m.text.trim());
@@ -52,19 +58,23 @@ export class AgentChatPanel {
     }
 
     private async read(first: boolean): Promise<void> {
-        if (this.disposed) {
+        if (this.disposed || this.reading || (!first && !this.panel.visible)) {
             return;
         }
-        const args = ['agent', 'transcript', this.session.id, '--json'];
-        if (!first && this.offset > 0) {
-            args.push('--after', String(this.offset));
-        }
-        const r = await runCorgi(args);
-        if (!r.ok) {
-            void this.panel.webview.postMessage({ type: 'error', text: (r.stderr || r.stdout).trim().split('\n').pop() });
-            return;
-        }
+        this.reading = true;
         try {
+            const args = ['agent', 'transcript', this.session.id, '--json'];
+            if (!first && this.offset > 0) {
+                args.push('--after', String(this.offset));
+            }
+            const r = await runCorgi(args);
+            if (this.disposed) {
+                return;
+            }
+            if (!r.ok) {
+                void this.panel.webview.postMessage({ type: 'error', text: (r.stderr || r.stdout).trim().split('\n').pop() });
+                return;
+            }
             const out = JSON.parse(r.stdout) as { entries: Entry[]; offset: number; empty?: boolean };
             if (out.offset) {
                 this.offset = out.offset;
@@ -72,6 +82,8 @@ export class AgentChatPanel {
             void this.panel.webview.postMessage({ type: first ? 'replace' : 'append', entries: out.entries ?? [] });
         } catch {
             // a line that was not JSON: the next poll reads again
+        } finally {
+            this.reading = false;
         }
     }
 

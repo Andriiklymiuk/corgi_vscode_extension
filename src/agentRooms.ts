@@ -82,6 +82,11 @@ export class RoomPanel {
         this.panel = vscode.window.createWebviewPanel('corgi.agentRoom', `# ${name}`, vscode.ViewColumn.Beside, { enableScripts: true, retainContextWhenHidden: true });
         this.panel.webview.html = roomHtml(name);
         this.panel.onDidDispose(() => this.dispose());
+        this.panel.onDidChangeViewState(() => {
+            if (this.panel.visible) {
+                void this.read();
+            }
+        });
         this.panel.webview.onDidReceiveMessage((m: { type: string; text?: string; thread?: string }) => {
             if (m.type === 'send' && m.text?.trim()) {
                 void this.send(m.text.trim(), m.thread);
